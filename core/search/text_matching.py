@@ -4,7 +4,9 @@ import re
 
 import pandas as pd
 
-FUZZY_THRESHOLD = 75
+FUZZY_THRESHOLD = 90
+FUZZY_THRESHOLD_MIN = 0
+FUZZY_THRESHOLD_MAX = 100
 
 SEARCH_MODE_FAST = "fast"
 SEARCH_MODE_FUZZY = "fuzzy"
@@ -13,6 +15,15 @@ TEXT_SEARCH_MODE_LABELS = {
     SEARCH_MODE_FAST: "Быстрый поиск (строгое соответствие текста запроса написанию в автореферате)",
     SEARCH_MODE_FUZZY: "Нечёткий поиск (поиск, учитывающий различные варианты написания; требует существенно больше времени)",
 }
+
+
+def normalize_fuzzy_threshold(value: object, default: int = FUZZY_THRESHOLD) -> int:
+    """Возвращает порог нечёткого поиска в допустимом диапазоне 0–100."""
+    try:
+        threshold = int(value)
+    except (TypeError, ValueError):
+        threshold = default
+    return max(FUZZY_THRESHOLD_MIN, min(FUZZY_THRESHOLD_MAX, threshold))
 
 
 def normalize_text(value: object) -> str:
@@ -43,6 +54,7 @@ def fuzzy_match_series(values: pd.Series, query: str, *, threshold: int = FUZZY_
     if not q:
         return pd.Series(False, index=values.index)
 
+    threshold = normalize_fuzzy_threshold(threshold)
     prepared = values.map(normalize_text)
     contains_mask = prepared.str.contains(q, regex=False, na=False)
     try:
@@ -72,4 +84,5 @@ def fuzzy_match_value(value: object, query: str, *, threshold: int = FUZZY_THRES
         from rapidfuzz import fuzz  # type: ignore
     except Exception:
         return False
+    threshold = normalize_fuzzy_threshold(threshold)
     return fuzz.partial_ratio(q, v) >= threshold
